@@ -1,5 +1,5 @@
-// 師父講解科判 service worker（由 師父科判網頁.py 產生，版本 62e9f8c94b）
-const CACHE = "kepan-62e9f8c94b";
+// 師父講解科判 service worker（由 師父科判網頁.py 產生，版本 ac2df099df）
+const CACHE = "kepan-ac2df099df";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",
                "icons/maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 self.addEventListener("install", e => {
