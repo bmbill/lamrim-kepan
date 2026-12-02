@@ -508,9 +508,11 @@ function playLink(af,st,et,label,ghost,title,seg){
   return `<button class="play${ghost?" ghost":""}" data-af="${af}" data-st="${st}" data-et="${et??""}" data-t="${esc(title||label)}"${seg!=null?` data-seg="${seg}"`:""}>`+
     `<svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z"/></svg>${esc(label)}</button>`;
 }
-// ───────── 播放（本機音檔優先，沒有才連線上 mp3；不開別的網頁） ─────────
+// ───────── 播放（線上網站直接播 lamrim.xyz 的 mp3；本機開單檔時本機音檔優先，沒有才連線上；不開別的網頁） ─────────
+// 師父音檔不放進網站（太大、部署會超時），所以 http(s) 而且不是 localhost 時一律播 lamrim.xyz
+const ONLINE=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname);
 const P={af:null,st:0,et:null,usingRemote:false,loop:false};
-function audioSrc(af,remote){const a=(S.lesson.音檔||{})[af];if(!a)return null;return remote?a.remote:a.local}
+function audioSrc(af,remote){const a=(S.lesson.音檔||{})[af];if(!a)return null;return (remote||ONLINE)?a.remote:a.local}
 function playSeg(af,st,et,title){
   cancelLoopWait();const kb=$("#kyBar");if(kb)kb.hidden=true;
   const ka=$("#kyaud");if(ka&&!ka.paused)ka.pause();
@@ -580,7 +582,7 @@ function pvAudUI(){
 function bindPlayer(){
   const aud=$("#aud");
   aud.addEventListener("error",()=>{ // 本機沒下載就改連線上
-    if(!P.usingRemote&&P.af){P.usingRemote=true;const st=P.st;aud.src=audioSrc(P.af,true)+"#t="+st;aud.onloadedmetadata=()=>{aud.onloadedmetadata=null;if(Math.abs(aud.currentTime-st)>1)aud.currentTime=st};aud.play().catch(()=>{});toast("本機沒有音檔，改從網路播放")}
+    if(!ONLINE&&!P.usingRemote&&P.af){P.usingRemote=true;const st=P.st;aud.src=audioSrc(P.af,true)+"#t="+st;aud.onloadedmetadata=()=>{aud.onloadedmetadata=null;if(Math.abs(aud.currentTime-st)>1)aud.currentTime=st};aud.play().catch(()=>{});toast("本機沒有音檔，改從網路播放")}
     else toast("音檔載入失敗，請確認網路");
   });
   aud.addEventListener("timeupdate",()=>{
