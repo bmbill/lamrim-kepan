@@ -152,7 +152,7 @@ body.resizing iframe,body.resizing svg{pointer-events:none}
 
 /* 細看 */
 .tabs{display:flex;border-bottom:1px solid var(--rule);padding:0 14px}
-.tabs button{border:0;background:none;padding:10px 4px;margin-right:18px;font-size:14px;color:var(--ink-3);border-bottom:2px solid transparent}
+.tabs button{border:0;background:none;padding:10px 4px;margin-right:clamp(6px,2.4vw - 28px,18px);white-space:nowrap;font-size:14px;color:var(--ink-3);border-bottom:2px solid transparent}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--zhu);font-weight:500}
 .side{overflow:auto;padding:16px 18px 40px;min-height:0;min-width:0;width:100%;box-sizing:border-box;flex:1}
 .crumb{font-size:12px;color:var(--ink-3);font-family:var(--f-kai);line-height:1.5}
@@ -342,6 +342,10 @@ details.jdwhole .jdp{color:var(--ink-2)}
 .kybh{font-size:13.5px;line-height:1.8;color:var(--ink-2);border-left:2px solid var(--rule);padding-left:10px;margin:4px 0 6px;text-indent:0}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:8px;font-size:13px;z-index:60;box-shadow:var(--shadow)}
 
+/* 筆記：電腦版攤開左右兩頁時，細看欄佔滿整個寬度 */
+@media (min-width:981px){.main.notewide{grid-template-columns:minmax(0,1fr)}.main.notewide>:not(.detail){display:none!important}}
+.nttools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ntsec{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 /* 手機：大綱 */
 .mtabs{display:none}
 .outline{display:none}
@@ -358,8 +362,8 @@ details.jdwhole .jdp{color:var(--ink-2)}
   .main[data-m="outline"] .outline{display:block}
   .main[data-m="map"] .map{display:block;border:0;padding:12px 0;overflow:visible}
   .main[data-m="tree"] .center{display:grid;height:calc(100vh - 130px);border:0}
-  .main[data-m="index"] .detail,.main[data-m="ky"] .detail,.main[data-m="ppt"] .detail,.main[data-m="vid"] .detail{display:flex;border:0}
-  .main[data-m="index"] .detail .tabs,.main[data-m="ky"] .detail .tabs,.main[data-m="ppt"] .detail .tabs,.main[data-m="vid"] .detail .tabs{display:none}
+  .main[data-m="index"] .detail,.main[data-m="ky"] .detail,.main[data-m="ppt"] .detail,.main[data-m="vid"] .detail,.main[data-m="note"] .detail{display:flex;border:0}
+  .main[data-m="index"] .detail .tabs,.main[data-m="ky"] .detail .tabs,.main[data-m="ppt"] .detail .tabs,.main[data-m="vid"] .detail .tabs,.main[data-m="note"] .detail .tabs{display:none}
   .mtabs{overflow-x:auto;scrollbar-width:none}
   .mtabs button{flex:1 0 auto;padding:6px 10px;font-size:13.5px}
   .side{padding:12px 0 40px}
@@ -395,6 +399,7 @@ details.jdwhole .jdp{color:var(--ink-2)}
     <button role="tab" data-m="ky" aria-selected="false">口譯</button>
     <button role="tab" data-m="ppt" aria-selected="false">投影片</button>
     <button role="tab" data-m="vid" aria-selected="false">課程影片</button>
+    <button role="tab" data-m="note" id="mtabN" aria-selected="false" hidden>筆記</button>
     <button role="tab" data-m="index" aria-selected="false">索引</button>
   </nav>
 
@@ -446,6 +451,7 @@ details.jdwhole .jdp{color:var(--ink-2)}
         <button role="tab" id="tabK" aria-selected="false">全課口譯</button>
         <button role="tab" id="tabP" aria-selected="false">投影片</button>
         <button role="tab" id="tabV" aria-selected="false">課程影片</button>
+        <button role="tab" id="tabN" aria-selected="false" hidden>筆記</button>
         <button role="tab" id="tabI" aria-selected="false">索引</button>
       </div>
       <div class="side" id="side"></div>
@@ -501,8 +507,14 @@ const redHtml = s=>esc(s).replace(/«(.*?)»/g,'<span class="red">$1</span>');
 const mmss = s=>{s=Math.max(0,s|0);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 
+// 筆記會用到這一課以外的音檔（鳳山寺版、別段比喻）：gl1 是「72b」帶 a/b，gl2 是「59」純數字
+const tchOf=af=>(S.lesson.音檔||{})[af]?S.lesson.tch:/[ab]$/i.test(af)?"gl1":"gl2";
+function audioOf(af){const a=(S.lesson.音檔||{})[af];if(a)return a;
+  const m=String(af).match(/^(\d+)([ab]?)$/i);if(!m)return null;
+  const f=`${tchOf(af)}/${m[2]?m[1].padStart(3,"0")+m[2].toUpperCase():+m[1]}.mp3`;
+  return {local:"音檔/"+f,remote:"https://lamrim.xyz/player/media/"+f}}
 function playUrl(af,st,et){
-  const L=S.lesson; return `https://lamrim.xyz/player2/?&tch=${L.tch}&af1=${af}&st1=${st}`+(et!=null?`&et1=${et}`:"");
+  return `https://lamrim.xyz/player2/?&tch=${tchOf(af)}&af1=${af}&st1=${st}`+(et!=null?`&et1=${et}`:"");
 }
 function playLink(af,st,et,label,ghost,title,seg){
   return `<button class="play${ghost?" ghost":""}" data-af="${af}" data-st="${st}" data-et="${et??""}" data-t="${esc(title||label)}"${seg!=null?` data-seg="${seg}"`:""}>`+
@@ -512,7 +524,7 @@ function playLink(af,st,et,label,ghost,title,seg){
 // 師父音檔不放進網站（太大、部署會超時），所以 http(s) 而且不是 localhost 時一律播 lamrim.xyz
 const ONLINE=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname);
 const P={af:null,st:0,et:null,usingRemote:false,loop:false};
-function audioSrc(af,remote){const a=(S.lesson.音檔||{})[af];if(!a)return null;return (remote||ONLINE)?a.remote:a.local}
+function audioSrc(af,remote){const a=audioOf(af);if(!a)return null;return (remote||ONLINE)?a.remote:a.local}
 function playSeg(af,st,et,title){
   cancelLoopWait();const kb=$("#kyBar");if(kb)kb.hidden=true;
   const ka=$("#kyaud");if(ka&&!ka.paused)ka.pause();
@@ -756,11 +768,13 @@ function kpPath(){ // 根據科判焦點找路徑
   return found||[];
 }
 function renderDetail(){
+  noteTabs();
   const L=S.lesson,s=L.段[S.seg],side=$("#side");
   if(S.tab==="i"){renderIndex(side);return}
   if(S.tab==="k"){renderKy(side);return}
   if(S.tab==="p"){if(!($("#pvStage")&&PV.lid===S.lesson.id&&side.contains($("#pvStage"))))renderPpt(side);return}
   if(S.tab==="v"){if(!($("#vdList")&&VD.lid===S.lesson.id&&side.contains($("#vdList"))))renderVid(side);return}
+  if(S.tab==="n"){renderNote(side);return}
   const path=kpPath().slice(1);
   const crumb=path.slice(-4).map((n,i,a)=>i===a.length-1?`<b>${esc(n.t)}</b>`:esc(n.t)).join("　›　");
   side.innerHTML=`
@@ -888,6 +902,102 @@ function slidesOf(L){
   return L.投影片||[];
 }
 const PV={i:0,lid:null};
+// ───────── 筆記（左原文、右師父說明）：一份筆記只存一次，各課只顯示自己用到的那幾頁（建站時依原文算好） ─────────
+const NT={lid:null,mode:null,zoom:1,ro:null,url:null};
+function notesOf(L){
+  const m=new Map();(L.isNode?lessonsInNode(L.科判焦點):[L]).forEach(x=>(x.筆記||[]).forEach(n=>{if(!m.has(n.id))m.set(n.id,new Set());n.頁.forEach(i=>m.get(n.id).add(i))}));
+  return [...m].filter(([id])=>(S.notes||{})[id]).map(([id,s])=>({n:S.notes[id],pg:[...s].sort((a,b)=>a-b)}));
+}
+const noteMode=()=>NT.mode||(NT.mode=store("kp.noteMode")||(isMobile()?"m":"d"));
+function noteTabs(){
+  const has=notesOf(S.lesson).length>0;$("#tabN").hidden=$("#mtabN").hidden=!has;
+  if(!has&&S.tab==="n"){S.tab="d";syncTabs();if(isMobile()&&$("#main").dataset.m==="note")setM("outline")}
+  $("#main").classList.toggle("notewide",has&&S.tab==="n"&&noteMode()==="d");
+}
+const NOTE_CSS=`
+:host{display:block}
+.nroot{-webkit-text-size-adjust:100%;text-size-adjust:100%;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif!important}
+.nroot a{cursor:pointer}.nroot .w.ab{cursor:pointer}
+.nroot .on-air{outline:3px solid #ffb300;outline-offset:1px}
+.nroot .dim{opacity:.35;cursor:default!important}
+.legend{font-size:14px;line-height:1.9;border:1px solid #d9cfb8;border-radius:10px;background:#fffdf6;padding:8px 12px;margin:0 0 12px;color:#2f3142}
+.legend summary{cursor:pointer;font-weight:700}
+.legend .sn,.legend .sf{border-radius:4px}
+.fit{overflow-x:auto;overflow-y:hidden}.vd .sz{overflow:hidden}.scale{transform-origin:0 0;width:420mm}
+.vd .pg{box-shadow:none;border:1px solid #d9cfb8;margin-bottom:5mm;background:#fffdf6}
+.vm .pg{display:flex;flex-direction:column;gap:12px;width:auto;height:auto;overflow:visible;padding:12px 10px 18px;margin:0 0 16px;background:#fbf6ea;border:1px solid #e0d3b8;border-radius:12px}
+.vm .yw,.vm .n,.vm .mn,.vm .mvd{display:contents!important;font-size:16px!important;line-height:1.65!important}
+.vm .rail,.vm .ov,.vm .dk{display:none!important}
+.vm .fr{order:1;padding:12px 14px 8px;border-width:2px;outline:1px solid #9c3b2c;outline-offset:-6px}
+.vm h1{order:2;font-size:21px;line-height:1.5;margin-top:4px}.vm .n>div{order:3}.vm .mvd>div{order:4}.vm .note,.vm .box,.vm .tbn{order:5;font-size:15px!important;line-height:1.65!important}
+.vm .n.L>h1,.vm .n.L>div{order:1}.vm .n.L~.n>h1,.vm .n.L~.n>div{order:2}
+.vm .sub{font-size:16px;margin-left:8px}
+.vm .ftop b{font-size:14px;padding:6px 10px}.vm .ftop span{font-size:13px}
+.vm .o{font-size:20px!important;line-height:2.45!important}.vm .o .w{white-space:nowrap}
+.vm .w>i{font-size:12px!important;margin-bottom:-6px}
+.vm h2{font-size:17.5px;padding:3px 12px;transform:none;margin:0 0 6px!important}
+.vm .k{width:22px;height:22px;line-height:22px;font-size:13px;margin-right:6px}
+.vm .full b{margin:0}.vm .full{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 8px;font-size:12.5px;line-height:1.5;white-space:normal}
+.vm .full a{padding:4px 7px;border-width:1.5px;border-radius:16px;margin:0}
+.vm .zy{grid-template-columns:26px minmax(0,1fr);gap:0 6px;margin-bottom:6px}.vm .zy>b{font-size:15px;border-radius:6px}
+.vm .sr{padding:7px 10px 8px 10px;margin-bottom:6px;border-radius:6px;border-left-width:5px;overflow-wrap:anywhere}
+.vm .cp{display:block;width:max-content;max-width:100%;font-size:13px;line-height:1.5;padding:3px 9px;margin:0 0 4px;border-radius:5px;white-space:normal}
+.vm .mv{font-size:13px}
+.vm .flow,.vm .flows{flex-wrap:wrap;gap:6px 4px}.vm .flow b,.vm .flows b{font-size:14px;padding:4px 10px}.vm .flow i{flex:0 0 18px;font-size:18px}
+.vm .flows{width:auto;display:grid}.vm .flows i{width:18px}
+.vm .note{padding:10px 12px}.vm td,.vm th{padding:6px 8px;white-space:normal;width:auto!important}
+.vm table{table-layout:auto}`;
+function renderNote(side){
+  const L=S.lesson,ns=notesOf(L),mode=noteMode(),key=L.id+"|"+mode;
+  if(NT.key===key&&$("#ntHost")&&side.contains($("#ntHost")))return;
+  NT.key=key;NT.zoom=1;if(NT.ro)NT.ro.disconnect();
+  const cnt=ns.reduce((a,x)=>a+x.pg.length,0),secs=[];
+  ns.forEach((x,k)=>x.pg.forEach(i=>{const t=x.n.頁[i].節;if(!secs.some(z=>z.t===t&&z.k===k))secs.push({t,k,i})}));
+  side.innerHTML=`<div class="pvhd"><div><div class="kyt">筆記</div><div class="kym">${esc(L.標題)}・${esc(TN(L))}・${cnt} 頁</div></div>
+      <div class="nttools"><div class="seg" role="group" aria-label="筆記版面"><button data-nm="m" aria-pressed="${mode==="m"}">手機版</button><button data-nm="d" aria-pressed="${mode==="d"}">電腦版</button></div>
+      ${mode==="d"?`<button class="iconbtn" data-nz="-1" aria-label="縮小">－</button><button class="iconbtn" data-nz="0">適中</button><button class="iconbtn" data-nz="1" aria-label="放大">＋</button>`:""}
+      ${ns.map(x=>`<a class="iconbtn dl" href="${esc(x.n.pdf)}" download="${esc(x.n.標題)}_筆記.pdf" title="整份筆記（PDF）">⬇ 整份 PDF</a>`).join("")}</div></div>
+    <div class="ntsec">${secs.map(z=>`<button class="iconbtn" data-ns="${z.k}-${z.i}">${esc(z.t)}</button>`).join("")}</div><div id="ntHost"></div>`;
+  const root=$("#ntHost").attachShadow({mode:"open"});
+  root.innerHTML=`<style>${ns.map(x=>x.n.css).join("\n")}${NOTE_CSS}</style><div class="nroot v${mode}">
+    ${ns[0].n.圖例?`<details class="legend"${mode==="m"||isMobile()?"":" open"}><summary>圖例</summary>${ns[0].n.圖例}</details>`:""}
+    <div class="fit"><div class="sz"><div class="scale" ${mode==="m"?'style="width:auto"':""}>${ns.map((x,k)=>x.pg.map(i=>x.n.頁[i].html.replace('<div class="pg">',`<div class="pg" data-p="${k}-${i}">`)).join("")).join("")}</div></div></div></div>`;
+  root.querySelectorAll('a[href*="player2"]').forEach(a=>{a.target="_blank";a.rel="noopener"});
+  root.querySelectorAll(".rail a").forEach(a=>{if(!secs.some(z=>z.t===a.textContent))a.classList.add("dim")});
+  const go=p=>{const el=root.querySelector(`[data-p="${p}"]`);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})};
+  side.querySelectorAll("[data-ns]").forEach(b=>b.onclick=()=>go(b.dataset.ns));
+  side.querySelectorAll("[data-nm]").forEach(b=>b.onclick=()=>{NT.mode=b.dataset.nm;store("kp.noteMode",NT.mode);renderDetail()});
+  side.querySelectorAll("[data-nz]").forEach(b=>b.onclick=()=>{const z=+b.dataset.nz;NT.zoom=z?Math.min(4,Math.max(.5,NT.zoom*(z>0?1.25:.8))):1;noteFit()});
+  root.addEventListener("click",e=>{
+    const a=e.target.closest("a");
+    if(a&&/player2/.test(a.href)){if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();
+      const q=new URLSearchParams(a.href.split("?")[1]),h2=a.closest(".pg")&&[...a.closest(".pg").querySelectorAll("h2")].filter(h=>h.compareDocumentPosition(a)&4).at(-1);
+      P.seg=null;P.lid=null;            // 播完就停，不接到課程的下一段
+      let t=h2&&h2.parentElement.contains(a)?h2.textContent.replace(/^[A-Z]/,""):"筆記";
+      playSeg(q.get("af1"),+q.get("st1"),q.get("et1"),(q.get("tch")==="gl2"?"鳳山寺第"+q.get("af1")+"堂・":"南普陀・")+t);
+      root.querySelectorAll(".on-air").forEach(x=>x.classList.remove("on-air"));a.classList.add("on-air");return}
+    if(a){e.preventDefault();const z=secs.find(z=>z.t===a.textContent);if(z)go(z.k+"-"+z.i);return}
+    const w=e.target.closest(".w.ab");if(w){const c=w.querySelector("s").textContent,k=[...w.closest(".pg").querySelectorAll("h2 .k")].find(x=>x.textContent===c);if(k)k.scrollIntoView({behavior:"smooth",block:"center"})}
+  });
+  noteFit();NT.ro=new ResizeObserver(()=>noteFit());NT.ro.observe($("#ntHost"));
+}
+function noteFit(){
+  const host=$("#ntHost"),root=host&&host.shadowRoot;if(!root)return;
+  const fit=root.querySelector(".fit"),sc=root.querySelector(".scale"),W=fit.clientWidth;if(!W)return;
+  if(noteMode()==="d"){
+    sc.style.transform="none";
+    if(!sc.dataset.h){sc.dataset.h=1;root.querySelectorAll(".pg").forEach(p=>{let b=0;const y=p.getBoundingClientRect().top;p.querySelectorAll(".n>*,.mn>*").forEach(x=>b=Math.max(b,x.getBoundingClientRect().bottom-y));   // 別台裝置字型不同，內容變高時把頁撐高，不要切掉
+      if(b+12>p.offsetHeight){p.style.height=b+20+"px";p.querySelectorAll(".n,.yw,.rail").forEach(x=>x.style.height="100%")}})}
+    const k=Math.min(1.25,W/sc.offsetWidth)*NT.zoom;sc.style.transform=`scale(${k})`;const sz=root.querySelector(".sz");sz.style.width=sc.offsetWidth*k+"px";sz.style.height=sc.offsetHeight*k+"px";
+  }else{
+    const gs=[...root.querySelectorAll(".o .w>i")];gs.forEach(i=>{i.style.transform="";i.parentElement.style.marginLeft=""});
+    const place=i=>{i.style.transform="";const r=i.getBoundingClientRect(),o=i.closest(".fr").getBoundingClientRect(),d=r.left<o.left+9?o.left+9-r.left:r.right>o.right-9?o.right-9-r.right:0;   // 小字超出原文框就往內移
+      if(d)i.style.transform=`translateX(calc(-50% + ${d}px))`};
+    gs.forEach((i,n)=>{place(i);const q=n&&gs[n-1].getBoundingClientRect(),r=i.getBoundingClientRect();   // 同一行兩個小字相疊，就把字拉開一點
+      if(q&&Math.abs(q.top-r.top)<8&&r.left<q.right+3&&r.right>q.left){i.parentElement.style.marginLeft=q.right+4-r.left+"px";place(i)}});
+  }
+}
+
 // 課程影片：每課 json 的「影片」[{yt, 標題, 說明}]，用 YouTube 內嵌播放（使用者 2026-11-11 加）
 const VD={lid:null};
 function vidsOf(L){
@@ -1251,7 +1361,7 @@ function pickClick(i){
 function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 function setM(m){$("#main").dataset.m=m;document.querySelectorAll(".mtabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.m===m)));
   if(m==="tree"){S.scale=null;requestAnimationFrame(()=>{applyScale();scrollToSeg(S.seg,false);updateMini()})}
-  if(m==="index"){S.tab="i";renderDetail()}else if(m==="ky"){S.tab="k";renderDetail()}else if(m==="ppt"){S.tab="p";renderDetail()}else if(m==="vid"){S.tab="v";renderDetail()}else if((S.tab==="i"||S.tab==="k"||S.tab==="p"||S.tab==="v")&&isMobile()){S.tab="d"}
+  if(m==="index"){S.tab="i";renderDetail()}else if(m==="ky"){S.tab="k";renderDetail()}else if(m==="ppt"){S.tab="p";renderDetail()}else if(m==="vid"){S.tab="v";renderDetail()}else if(m==="note"){S.tab="n";renderDetail()}else if((S.tab==="n"||S.tab==="i"||S.tab==="k"||S.tab==="p"||S.tab==="v")&&isMobile()){S.tab="d"}
 }
 
 // ───────── 事件 ─────────
@@ -1295,6 +1405,7 @@ function bind(){
   $("#tabI").onclick=()=>{S.tab="i";syncTabs();renderDetail()};
   $("#tabK").onclick=()=>{S.tab="k";syncTabs();renderDetail()};
   $("#tabP").onclick=()=>{S.tab="p";syncTabs();renderDetail()};
+  $("#tabN").onclick=()=>{S.tab="n";syncTabs();renderDetail()};
   $("#tabV").onclick=()=>{S.tab="v";syncTabs();renderDetail()};
   $("#kyPP").onclick=()=>kyToggle();
   $("#kyPrev").onclick=()=>{if(K.i!=null&&K.i>0)kyStart(K.i-1)};
@@ -1393,7 +1504,7 @@ function bindSplit(){
 }
 function zoomKeep(){const wrap=$("#treewrap"),fr=(wrap.scrollLeft+wrap.clientWidth/2)/wrap.scrollWidth;applyScale();wrap.scrollLeft=fr*wrap.scrollWidth-wrap.clientWidth/2;updateMini()}
 function syncLayer(){$("#lyBoth").setAttribute("aria-pressed",String(S.xw));$("#lyYan").setAttribute("aria-pressed",String(!S.xw))}
-function syncTabs(){$("#tabD").setAttribute("aria-selected",String(S.tab==="d"));$("#tabK").setAttribute("aria-selected",String(S.tab==="k"));$("#tabP").setAttribute("aria-selected",String(S.tab==="p"));$("#tabV").setAttribute("aria-selected",String(S.tab==="v"));$("#tabI").setAttribute("aria-selected",String(S.tab==="i"))}
+function syncTabs(){$("#tabN").setAttribute("aria-selected",String(S.tab==="n"));$("#tabD").setAttribute("aria-selected",String(S.tab==="d"));$("#tabK").setAttribute("aria-selected",String(S.tab==="k"));$("#tabP").setAttribute("aria-selected",String(S.tab==="p"));$("#tabV").setAttribute("aria-selected",String(S.tab==="v"));$("#tabI").setAttribute("aria-selected",String(S.tab==="i"))}
 function nodeKeyOf(L){return L.科判焦點}
 function lessonsInNode(key){return S.index.filter(x=>x.科判焦點===key).map(x=>S.lessons[x.id]).filter(Boolean)}
 function buildNode(key){
@@ -1431,10 +1542,11 @@ async function start(){
   bind();bindPlayer();bindSplit();bindMediaSession();
   try{
     const emb=document.getElementById("kpdata");
-    if(emb){const D=JSON.parse(emb.textContent);S.kepan=D.kepan;S.index=D.index;S.lessons=D.lessons;S.課表=D.課表||{}}
+    if(emb){const D=JSON.parse(emb.textContent);S.kepan=D.kepan;S.index=D.index;S.lessons=D.lessons;S.課表=D.課表||{};S.notes=D.筆記||{}}
     else{
       const [kp,idx]=await Promise.all([fetch("data/kepan.json").then(r=>r.json()),fetch("data/index.json").then(r=>r.json())]);
       S.kepan=kp;S.index=idx;
+      S.notes=await fetch("data/notes.json").then(r=>r.json()).catch(()=>({}));
       S.lessons={};for(const x of idx)S.lessons[x.id]=await fetch(`data/lessons/${x.id}.json`).then(r=>r.json());
     }
   }catch(e){$("#side").innerHTML=`<p>資料載入失敗：${esc(e.message)}。重新整理一次試試。</p>`;return}
